@@ -1,0 +1,18 @@
+Fresh in-memory dev server started on http://127.0.0.1:8200 (root token kept in memory only, not printed)
+Token policies: ["inherited-broad"]
+
+== Absent secrets (inherited policy)
+DENIED   create demo-a (POST secret/data/demo-a)                        HTTP 403 ["1 error occurred:\n\t* permission denied\n\n"]
+DENIED   create other-app (POST secret/data/other-app)                  HTTP 403 ["1 error occurred:\n\t* permission denied\n\n"]
+
+== Existing secrets (inherited policy)
+ALLOWED  read demo-a (GET secret/data/demo-a)                           HTTP 200
+ALLOWED  read demo-b - another app's secret (GET secret/data/demo-b)    HTTP 200
+ALLOWED  overwrite demo-b (POST secret/data/demo-b)                     HTTP 200
+ALLOWED  read demo-b version 1 history (GET secret/data/demo-b?version=1) HTTP 200
+DENIED   list secret names (LIST secret/metadata)                       HTTP 403 ["1 error occurred:\n\t* permission denied\n\n"]
+DENIED   list ACL policies (LIST sys/policies/acl)                      HTTP 403 ["1 error occurred:\n\t* permission denied\n\n"]
+(root check) demo-b current_version is now 2
+
+== Path distinction: same read, policy written on the CLI-style path
+DENIED   read demo-a with policy on secret/demo-a (GET secret/data/demo-a) HTTP 403 ["1 error occurred:\n\t* permission denied\n\n"]

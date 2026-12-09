@@ -1,0 +1,72 @@
+
+== Environment
+Vault: Vault v2.2.2 (c56e7e670bd8c79104c27b6c10138226538a6db2), built 2026-11-11T13:53:02Z
+curl: curl 7.81.0 (x86_64-pc-linux-gnu) libcurl/7.81.0 OpenSSL/3.0.2 zlib/1.2.11 brotli/1.0.9 zstd/1.4.8 libidn2/2.3.2 libpsl/0.21.0 (+libidn2/2.3.2) libssh/0.9.6/openssl/zlib nghttp2/1.43.0 librtmp/2.3 OpenLDAP/2.5.19
+jq: jq-1.6
+Fresh in-memory dev server started on http://127.0.0.1:8200 (root token kept in memory only, not printed)
+
+== Root setup: confirm secret/ is KV v2
+vault secrets list -detailed, secret/ row: secret/ kv ... map[version:2]
+PASS  secret/ is type=kv, options.version=2
+
+== Root setup: install policies and create the restricted token
+Success! Uploaded policy: demo-a-reader
+Success! Uploaded policy: assessment-existing
+assessment-new is absent (404 for root)
+Installed ACL policies: assessment-existing default default-ceiling demo-a-reader root 
+Token creation response (policy names only, token not shown):
+{
+  "policies": [
+    "demo-a-reader"
+  ],
+  "token_policies": [
+    "demo-a-reader"
+  ],
+  "identity_policies": null
+}
+PASS  restricted token policies are exactly ["demo-a-reader"] (no default, root, broad or identity policy)
+
+== Phase 1 - restricted token, both secrets absent: creation must be denied
+(root check) secret/demo-a does not exist
+(root check) secret/demo-b does not exist
+PASS  create demo-a (vault kv put -mount=secret demo-a value=dummy) -> CLI Code: 403 permission denied (URL: PUT /v1/secret/data/demo-a)
+PASS  create demo-b (vault kv put -mount=secret demo-b value=dummy) -> CLI Code: 403 permission denied (URL: PUT /v1/secret/data/demo-b)
+PASS  create demo-a (POST /v1/secret/data/demo-a) -> HTTP 403 permission denied
+PASS  create demo-b (POST /v1/secret/data/demo-b) -> HTTP 403 permission denied
+PASS  (root check) secret/demo-a still does not exist
+PASS  (root check) secret/demo-b still does not exist
+
+== Root setup: seed both secrets with dummy values
+secret/demo-a created (version 1)
+secret/demo-b created (version 1)
+
+== Phase 2 - restricted token, both secrets exist
+PASS  read demo-a (vault kv get -mount=secret demo-a) -> success, keys: value, value: <redacted dummy>
+PASS  read demo-a (GET /v1/secret/data/demo-a) -> HTTP 200, version 1, value: <redacted dummy>
+PASS  read demo-b (vault kv get -mount=secret demo-b) -> CLI Code: 403 permission denied (URL: GET /v1/secret/data/demo-b)
+PASS  read demo-b (GET /v1/secret/data/demo-b) -> HTTP 403 permission denied
+PASS  update demo-a (vault kv put -mount=secret demo-a value=dummy) -> CLI Code: 403 permission denied (URL: PUT /v1/secret/data/demo-a)
+PASS  update demo-b (vault kv put -mount=secret demo-b value=dummy) -> CLI Code: 403 permission denied (URL: PUT /v1/secret/data/demo-b)
+PASS  update demo-a (POST /v1/secret/data/demo-a) -> HTTP 403 permission denied
+PASS  update demo-b (POST /v1/secret/data/demo-b) -> HTTP 403 permission denied
+
+== Phase 3 - restricted token, ACL policy administration must be denied
+PASS  list ACL policies (LIST /v1/sys/policies/acl) -> HTTP 403 permission denied
+PASS  read assessment-existing (GET /v1/sys/policies/acl/assessment-existing) -> HTTP 403 permission denied
+PASS  create assessment-new (POST /v1/sys/policies/acl/assessment-new) -> HTTP 403 permission denied
+PASS  update assessment-existing (POST /v1/sys/policies/acl/assessment-existing) -> HTTP 403 permission denied
+PASS  delete assessment-existing (DELETE /v1/sys/policies/acl/assessment-existing) -> HTTP 403 permission denied
+PASS  list ACL policies (vault policy list) -> CLI Code: 403 permission denied (URL: GET /v1/sys/policies/acl?list=true)
+PASS  read assessment-existing (vault policy read) -> CLI Code: 403 permission denied (URL: GET /v1/sys/policies/acl/assessment-existing)
+PASS  create assessment-new (vault policy write) -> CLI Code: 403 permission denied (URL: PUT /v1/sys/policies/acl/assessment-new)
+PASS  update assessment-existing (vault policy write) -> CLI Code: 403 permission denied (URL: PUT /v1/sys/policies/acl/assessment-existing)
+PASS  delete assessment-existing (vault policy delete) -> CLI Code: 403 permission denied (URL: DELETE /v1/sys/policies/acl/assessment-existing)
+
+== Root post-checks: denied requests changed nothing
+PASS  (root check) secret/demo-a is still at version 1
+PASS  (root check) secret/demo-b is still at version 1
+PASS  (root check) assessment-existing exists and is unchanged
+PASS  (root check) assessment-new was not created
+
+== Summary
+30 passed, 0 failed
